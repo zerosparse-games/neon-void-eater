@@ -22,7 +22,8 @@ A mobile-first, hypercasual 3D physics anti-stress game built with **Three.js** 
                   ╰──────────────────────╯
 ```
 
-- **1-Finger Drag**: Drag anywhere on the screen. The neon void singularity smoothly follows your finger.
+- **1-Finger Drag** (phones and tablets): Touch anywhere, drag the way you want to go, and hold to keep moving.
+- **Mouse Drag** (desktop): Hold the button and the neon void singularity smoothly follows your pointer.
 - **Gravitational Suction**: Approach objects smaller than your void hole to suck them down into the abyss.
 - **Growth & Evolution**: Eating items grants XP. As the void expands, you unlock larger tiers:
   - **Tier 1 (Lvl 1)**: Traffic cones, cyber hydrants, trash bins, data gems.

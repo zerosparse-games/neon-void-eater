@@ -62,6 +62,7 @@ body, html {
     left: 0;
     width: 100%;
     padding: 18px 24px;
+    padding: calc(18px + env(safe-area-inset-top, 0px)) calc(24px + env(safe-area-inset-right, 0px)) 18px calc(24px + env(safe-area-inset-left, 0px));
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
@@ -309,13 +310,78 @@ body, html {
     filter: brightness(1.2);
 }
 
+/* Touch steering stick */
+#touch-stick {
+    position: absolute;
+    width: 110px;
+    height: 110px;
+    margin: -55px 0 0 -55px;
+    border: 2px solid rgba(0, 245, 255, 0.45);
+    border-radius: 50%;
+    background: rgba(0, 245, 255, 0.06);
+    pointer-events: none;
+    z-index: 15;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+#touch-stick.active {
+    opacity: 1;
+}
+
+#touch-knob {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: rgba(0, 245, 255, 0.45);
+    transform: translate(-50%, -50%);
+}
+
+.level-badge,
+.hint-pill,
+.combo-banner {
+    white-space: nowrap;
+}
+
+.stat-row {
+    gap: 16px;
+}
+
 /* Mobile responsive adjustments */
 @media (max-width: 600px) {
     #hud {
-        padding: 12px 14px;
+        padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 12px;
     }
     .level-container {
-        width: 140px;
+        width: 118px;
+    }
+    .level-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    .level-name {
+        font-size: 9px;
+        letter-spacing: 0.5px;
+        white-space: nowrap;
+    }
+    .combo-banner {
+        font-size: 12px;
+        letter-spacing: 1px;
+    }
+    .modal-stats-box {
+        padding: 16px 18px;
+    }
+    .stat-row {
+        font-size: 14px;
+        white-space: nowrap;
+    }
+    .hint-pill {
+        font-size: 12px;
+        letter-spacing: 1px;
+        padding: 10px 18px;
     }
     .score-display {
         font-size: 24px;
@@ -325,5 +391,23 @@ body, html {
     }
     .timer-container {
         padding: 4px 10px;
+    }
+}
+
+/* Phones held sideways: keep the results screen on one page */
+@media (max-height: 450px) {
+    #modal-screen {
+        gap: 10px;
+        padding: 10px;
+    }
+    #modal-title {
+        font-size: 28px;
+    }
+    .modal-stats-box {
+        padding: 10px 24px;
+        gap: 4px;
+    }
+    .restart-btn {
+        padding: 10px 36px;
     }
 }

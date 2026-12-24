@@ -33,6 +33,11 @@
             this.intersectionPoint = new THREE.Vector3();
             this.isPointerDown = false;
 
+            // Touch steering: a floating stick that appears under the finger
+            this.stick = { id: null, startX: 0, startY: 0, x: 0, y: 0 };
+            this.stickEl = document.getElementById('touch-stick');
+            this.stickKnob = document.getElementById('touch-knob');
+
             this.init();
         }
 
@@ -55,6 +60,7 @@
             // Isometric 3rd-Person Angled Camera
             this.camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.5, 200);
             this.cameraOffset = new THREE.Vector3(0, 28, 22);
+            this.fitView();
             this.camera.position.copy(this.cameraOffset);
             this.camera.lookAt(0, 0, 0);
 
@@ -136,21 +142,41 @@
                 this.isPointerDown = false;
             };
 
-            // Touch listeners
-            window.addEventListener('touchstart', (e) => {
-                const t = e.touches[0];
-                onDown(t.clientX, t.clientY);
-            }, { passive: false });
+            // Touch listeners: the first finger steers, others are ignored.
+            // preventDefault stops scrolling and the fake mouse events that follow a tap.
+            const findTouch = (list) => {
+                for (let i = 0; i < list.length; i++) {
+                    if (list[i].identifier === this.stick.id) return list[i];
+                }
+                return null;
+            };
 
-            window.addEventListener('touchmove', (e) => {
-                if (this.isPointerDown) {
-                    const t = e.touches[0];
-                    onMove(t.clientX, t.clientY);
+            window.addEventListener('touchstart', (e) => {
+                if (e.target.closest && e.target.closest('#modal-screen')) return;
+                e.preventDefault();
+                if (window.voidAudio) window.voidAudio.ensureContext();
+                if (this.stick.id !== null || this.isGameOver) return;
+                const t = e.changedTouches[0];
+                this.startStick(t.identifier, t.clientX, t.clientY);
+                if (!this.hasInteracted) {
+                    this.hasInteracted = true;
+                    if (this.tutorialHint) this.tutorialHint.style.opacity = '0';
                 }
             }, { passive: false });
 
-            window.addEventListener('touchend', onUp);
-            window.addEventListener('touchcancel', onUp);
+            window.addEventListener('touchmove', (e) => {
+                if (e.cancelable) e.preventDefault();
+                const t = findTouch(e.changedTouches);
+                if (t) this.moveStick(t.clientX, t.clientY);
+            }, { passive: false });
+
+            const onTouchEnd = (e) => {
+                // iPhone and iPad only allow sound to start when a finger lifts
+                if (window.voidAudio) window.voidAudio.ensureContext();
+                if (findTouch(e.changedTouches)) this.endStick();
+            };
+            window.addEventListener('touchend', onTouchEnd);
+            window.addEventListener('touchcancel', onTouchEnd);
 
             // Mouse listeners (desktop testing)
             window.addEventListener('mousedown', (e) => {
@@ -163,6 +189,64 @@
             });
 
             window.addEventListener('mouseup', onUp);
+        }
+
+        startStick(id, x, y) {
+            this.stick.id = id;
+            this.stick.startX = x;
+            this.stick.startY = y;
+            this.stick.x = 0;
+            this.stick.y = 0;
+            this.hole.setTargetPosition(this.hole.position.x, this.hole.position.z);
+            if (this.stickEl) {
+                this.stickEl.style.left = `${x}px`;
+                this.stickEl.style.top = `${y}px`;
+                this.stickEl.classList.add('active');
+            }
+            if (this.stickKnob) this.stickKnob.style.transform = 'translate(-50%, -50%)';
+        }
+
+        moveStick(clientX, clientY) {
+            const reach = 55; // pixels from the first touch to full speed
+            let dx = clientX - this.stick.startX;
+            let dy = clientY - this.stick.startY;
+            const dist = Math.hypot(dx, dy);
+            if (dist > reach) {
+                dx *= reach / dist;
+                dy *= reach / dist;
+            }
+            const still = dist < 6;
+            this.stick.x = still ? 0 : dx / reach;
+            this.stick.y = still ? 0 : dy / reach;
+            if (this.stickKnob) {
+                this.stickKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+            }
+        }
+
+        endStick() {
+            this.stick.id = null;
+            this.stick.x = 0;
+            this.stick.y = 0;
+            if (this.stickEl) this.stickEl.classList.remove('active');
+        }
+
+        // Keeps the hole moving while the finger is held away from its start
+        updateStick(delta) {
+            if (this.stick.id === null || (!this.stick.x && !this.stick.y)) return;
+            const speed = 18; // world units per second
+            this.hole.setTargetPosition(
+                this.hole.targetPosition.x + this.stick.x * speed * delta,
+                this.hole.targetPosition.z + this.stick.y * speed * delta
+            );
+        }
+
+        // Tall, narrow screens see very little of the city, so move the camera back.
+        // Wide screens keep the original view.
+        fitView() {
+            const pullBack = Math.min(1.75, Math.max(1, 0.8 / this.camera.aspect));
+            this.cameraOffset.set(0, 28 * pullBack, 22 * pullBack);
+            this.camera.position.y = this.cameraOffset.y;
+            this.scene.fog.density = 0.018 / pullBack;
         }
 
         updatePointer(clientX, clientY) {
@@ -178,6 +262,7 @@
         onResize() {
             this.camera.aspect = window.innerWidth / window.innerHeight;
             this.camera.updateProjectionMatrix();
+            this.fitView();
             this.renderer.setSize(window.innerWidth, window.innerHeight);
         }
 
@@ -288,6 +373,7 @@
 
         endGame() {
             this.isGameOver = true;
+            this.endStick();
             if (this.modalScreen) {
                 const totalProps = this.city.props.length;
                 const pct = Math.min(100, Math.round((this.swallowedCount / totalProps) * 100));
@@ -343,6 +429,8 @@
             this.lastTime = time;
 
             if (!this.isGameOver) {
+                this.updateStick(delta);
+
                 // Update hole and swallow physics
                 this.hole.update(delta, time * 0.001, this.city.props, (prop) => this.onSwallowed(prop));
 
